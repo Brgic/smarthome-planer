@@ -73,6 +73,11 @@ textarea{min-height:60px;resize:vertical}
 .stbtns button{border:1px solid var(--line);background:var(--field,#fff);color:var(--ink);border-radius:8px;padding:9px 2px;font-size:14px}
 .stbtns button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 html[data-theme=dark] .stbtns button.on{color:#06201d}
+.gbtns{display:flex;flex-wrap:wrap;gap:6px}
+.gbtns button{border:1px solid var(--line);background:var(--field,#fff);color:var(--ink);border-radius:20px;padding:7px 12px;font-size:14px}
+.gbtns button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+html[data-theme=dark] .gbtns button.on{color:#06201d}
+.gbtns .none{font-size:13px;color:var(--mute)}
 .fsum{font-size:13px;color:var(--mute);margin:4px 4px 0}
 dialog{background:var(--card);color:var(--ink);border:0;border-radius:14px;padding:0;width:min(560px,94vw);max-height:90vh}
 dialog::backdrop{background:rgba(0,0,0,.4)}
@@ -138,12 +143,13 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
       <div><label>Raum</label><select data-f="raum"></select></div>
       <div><label>Verbindung</label><select data-f="verbindung"></select></div>
             <div><label>Server</label><select data-f="server"></select></div>
-      <div><label>Komponente / Gerät</label><select data-f="geraet"></select></div>
-      <div><label>IP-Adresse</label><select data-f="ip">
+            <div><label>IP-Adresse</label><select data-f="ip">
         <option value="">Alle</option><option value="mit">mit IP</option><option value="ohne">WLAN/LAN ohne IP</option><option value="netz">nur WLAN/LAN</option><option value="kein">ohne Netzwerk (Zigbee usw.)</option></select></div>
     </div>
     <label>Status <span style="font-size:12px">(mehrere wählbar)</span></label>
     <div class="stbtns" id="fStatus"></div>
+    <label>Komponente / Gerät <span style="font-size:12px">(mehrere wählbar)</span></label>
+    <div class="gbtns" id="fGeraet"></div>
     <div class="dlgbtns"><button class="btn sec" id="fReset">Zurücksetzen</button><button class="btn" id="fClose">Fertig</button></div>
   </div>
   <div class="chips" id="fChips"></div>
@@ -284,7 +290,8 @@ function filtered(){
   const p=P(),q=$('#search').value.trim().toLowerCase();
   return p.items.filter(i=>{
     if(filt.status&&filt.status.length&&!filt.status.includes(i.status||'geplant'))return false;
-    for(const k of ['raum','verbindung','server','geraet'])if(filt[k]!==undefined&&filt[k]!==''&&(i[k]||'')!==(filt[k]==='__leer'?'':filt[k]))return false;
+    if(filt.geraet&&filt.geraet.length&&!filt.geraet.includes(i.geraet||''))return false;
+    for(const k of ['raum','verbindung','server'])if(filt[k]!==undefined&&filt[k]!==''&&(i[k]||'')!==(filt[k]==='__leer'?'':filt[k]))return false;
     const net=NET.includes(i.verbindung);
     if(filt.ip==='mit'&&!(net&&i.ip))return false;
     if(filt.ip==='ohne'&&!(net&&!i.ip))return false;
@@ -294,7 +301,7 @@ function filtered(){
     return true});
 }
 function activeF(){return Object.entries(filt).filter(([k,v])=>Array.isArray(v)?v.length:v)}
-function fLabel(k,v){if(Array.isArray(v))return v.join(', ');if(v==='__leer')return '(leer)';if(k==='server')return srvName(v);if(k==='ip')return IPL[v];return v}
+function fLabel(k,v){if(Array.isArray(v))return v.map(x=>x||'(leer)').join(', ');if(v==='__leer')return '(leer)';if(k==='server')return srvName(v);if(k==='ip')return IPL[v];return v}
 function renderFilter(){
   const p=P(),uniq=k=>[...new Set(p.items.map(i=>i[k]||''))].sort((a,b)=>a.localeCompare(b,'de'));
   const opts=(k,list)=>'<option value="">Alle</option>'+list.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('');
@@ -303,7 +310,9 @@ function renderFilter(){
   sel('raum').innerHTML=opts('raum',mk('raum'));
   sel('verbindung').innerHTML=opts('verbindung',mk('verbindung'));
   const st=filt.status||[];$('#fStatus').innerHTML=['geplant','bestellt','installiert','fertig'].map(v=>`<button type="button" data-st="${v}" class="${st.includes(v)?'on':''}">${v}</button>`).join('');
-  sel('geraet').innerHTML=opts('geraet',mk('geraet'));
+  const gs=filt.geraet||[],gl=uniq('geraet');
+  gs.forEach(g=>{if(!gl.includes(g))gl.push(g)});
+  $('#fGeraet').innerHTML=gl.length?gl.map(v=>`<button type="button" data-g="${esc(v)}" class="${gs.includes(v)?'on':''}">${esc(v||'(leer)')}</button>`).join(''):'<span class="none">Noch keine Geräte erfasst</span>';
   sel('server').innerHTML=opts('server',[...p.servers.map(s=>[s.id,s.name]),['__leer','(keiner)']]);
   document.querySelectorAll('#fPanel [data-f]').forEach(el=>el.value=filt[el.dataset.f]||'');
   const a=activeF();
@@ -322,6 +331,7 @@ $('#fClose').onclick=()=>$('#fPanel').classList.add('hide');
 $('#fReset').onclick=()=>{filt={};$('#search').value='';render()};
 $('#fPanel').addEventListener('change',e=>{const k=e.target.dataset.f;if(k){filt[k]=e.target.value;render()}});
 $('#fStatus').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;const v=b.dataset.st,a=filt.status||[];filt.status=a.includes(v)?a.filter(x=>x!==v):[...a,v];render()};
+$('#fGeraet').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;const v=b.dataset.g,a=filt.geraet||[];filt.geraet=a.includes(v)?a.filter(x=>x!==v):[...a,v];render()};
 $('#fChips').onclick=e=>{const c=e.target.closest('[data-k]');if(c){delete filt[c.dataset.k];render()}};
 
 // Komponente-Dialog

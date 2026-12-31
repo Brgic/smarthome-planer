@@ -63,3 +63,7 @@ Es gibt keinen Server, kein Konto und kein Tracking.
 | `icon.svg`, `icon-192.png`, `icon-512.png` | App-Icons |
 
 Bei einer neuen Version die Cache-Nummer in `sw.js` erhöhen (`smarthome-planer-vX`), damit installierte Apps das Update laden.
+
+## Lizenz
+
+Der Code steht unter der [MIT-Lizenz](LICENSE).
